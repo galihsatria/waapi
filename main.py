@@ -3,6 +3,7 @@ from fastapi import FastAPI, HTTPException, BackgroundTasks
 from pydantic import BaseModel
 from wa_client import WhatsAppClient
 from contextlib import asynccontextmanager
+from typing import Optional
 
 # Global client instance
 wa_client = WhatsAppClient()
@@ -28,6 +29,12 @@ class MessageRequest(BaseModel):
     phone: str
     message: str
 
+# Add this model after MessageRequest
+class ImageMessageRequest(BaseModel):
+    phone: str
+    image_path: str
+    caption: Optional[str] = ""
+
 @app.get("/")
 async def root():
     return {
@@ -46,6 +53,18 @@ async def send_message(request: MessageRequest):
         return {"status": "success", "message": f"Message sent to {request.phone}"}
     else:
         raise HTTPException(status_code=500, detail="Failed to send message.")
+
+# Add this endpoint after /send
+@app.post("/send-image")
+async def send_image(request: ImageMessageRequest):
+    if not wa_client.is_ready:
+        raise HTTPException(status_code=503, detail="WhatsApp client is not ready (login might be required).")
+    
+    success = await wa_client.send_image(request.phone, request.image_path, request.caption)
+    if success:
+        return {"status": "success", "message": f"Image sent to {request.phone}"}
+    else:
+        raise HTTPException(status_code=500, detail="Failed to send image.")
 
 if __name__ == "__main__":
     import uvicorn
